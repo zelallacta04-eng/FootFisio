@@ -101,6 +101,12 @@ export default async (request: Request) => {
     }
     return json(201, { ok: true, appointmentId: appointment.id, status: 'En espera', emailSent, message: 'Solicitud registrada. Recepción debe confirmar la cita.' })
   } catch (error) {
-    return json(503, { error: 'No se pudo registrar la solicitud en este momento. Inténtalo más tarde.' })
+    const detail = error instanceof Error ? error.message : String(error)
+    console.error('[citas] No se pudo registrar la solicitud:', detail.slice(0, 400))
+    const status = /NocoDB (\d{3})/.exec(detail)?.[1]
+    const body: Record<string, unknown> = { error: 'No se pudo registrar la solicitud en este momento. Inténtalo más tarde.', motivo: status ? `nocodb-${status}` : 'error-interno' }
+    // Solo para diagnosticar: activa DEBUG_ERRORS=1 en el servidor para ver el detalle y quítalo después.
+    if (Netlify.env.get('DEBUG_ERRORS') === '1') body.detalle = detail.slice(0, 300)
+    return json(503, body)
   }
 }
